@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171d28">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>EvoMaus · Evolution laboratory</title>
+<link rel="stylesheet" href="styles.css?v=1401">
+</head>
+<body>
+<main id="app">
+<header class="topbar">
+ <div class="title-row"><div class="brand"><div><h1>EvoMaus</h1><span class="version">v1.4</span></div><p id="counters">Maze 1 · Run 1 · Gen 1</p></div><button id="start" class="primary">▶ Start</button><button id="pause" hidden>Ⅱ Pause</button><button id="end-replay" hidden>End replay</button></div>
+ <div id="edit-controls">
+  <div class="action-row"><button id="random">⤨ Random</button><button id="clear">Clear</button><button id="reset" class="danger">Reset</button></div>
+  <div class="tools" aria-label="Maze drawing tools">
+   <button data-tool="wall" aria-pressed="true"><i class="tile wall"></i>Wall</button><button data-tool="cheese" aria-pressed="false"><i class="tile cheese"></i>Cheese</button><button data-tool="danger" aria-pressed="false"><i class="tile trap"></i>Danger</button><button data-tool="goal" aria-pressed="false"><i class="tile goal"></i>Goal</button><button data-tool="erase" aria-pressed="false"><i class="tile erase"></i>Erase</button>
+  </div>
+ </div>
+ <div id="sim-controls" hidden>
+  <div id="play-actions" class="action-row play-actions"><button id="speed">1× Speed</button><button id="fit">Fit maze</button><button id="follow">Follow</button></div>
+  <div id="pause-actions" class="action-row" hidden><button id="resume" class="primary">▶ Resume</button><button id="skip">⏩ Skip</button><button id="edit">✎ Edit</button></div>
+  <div id="lineages" class="lineages" aria-label="Follow a lineage"></div>
+  <div id="inspector" class="inspector" hidden><div class="section-head"><strong id="inspect-title">Leader</strong><button id="close-inspector" class="small">Close</button></div><div class="inspect-grid" id="inspect-stats"></div><p id="inspect-target"></p><p id="inspect-parents"></p><details id="lab-details" hidden><summary>Laboratory trial results</summary><div id="lab-results"></div></details></div>
+ </div>
+</header>
+<section id="stage" aria-label="Maze">
+ <canvas id="maze" aria-label="Maze and evolving mice"></canvas>
+ <div id="stage-top" class="stage-top"><span id="mode-label" class="status-chip">BUILD</span><span id="skip-label" class="status-chip skip-chip" hidden>⏩ Skipping until improvement</span><span id="replay-label" class="status-chip" hidden>Champion replay</span></div>
+ <div id="editor-float" class="float-tools"><button id="undo" aria-label="Undo drawing" title="Undo">↶</button><button id="redo" aria-label="Redo drawing" title="Redo">↷</button><button id="edit-fit" aria-label="Fit maze" title="Fit maze">⊞</button></div>
+ <div id="toast" role="status" aria-live="polite" hidden></div>
+</section>
+<footer id="editor-dock">
+ <div id="population-row"><label for="population">Mice per species</label><output id="pop-value" for="population">25</output><input id="population" type="range" min="5" max="125" step="1" value="25"><span id="total">76 total including Algernon</span></div>
+ <div id="edit-preserved" hidden>Editing with evolved brains preserved.</div>
+ <div class="footer-row"><span id="validation">Place a green goal.</span><button id="editor-history" class="small">History &amp; save</button></div>
+ <p class="hint">Draw with one finger · pinch or two-finger drag to move · drag the start mouse</p>
+</footer>
+<footer id="play-dock" hidden>
+ <div class="follow-status"><span id="following-name">Following</span><div class="energy" aria-label="Energy"><i id="energy-bar"></i></div><span id="energy-label">100%</span><span id="follow-stats"></span></div>
+ <div id="pause-dock" hidden><div class="toggles"><label><input type="checkbox" id="mouse-view">Mouse View</label><label><input type="checkbox" id="summaries" checked>Summaries</label><label><input type="checkbox" id="trails" checked>Trails</label></div><div class="footer-row"><span id="save-status">Checkpoint ready</span><button id="pause-fit" class="small">Fit maze</button><button id="history" class="small">History &amp; save</button></div></div>
+</footer>
+</main>
+<dialog id="event-dialog" aria-labelledby="event-title"><div class="dialog-shell"><p class="eyebrow" id="event-label"></p><h2 id="event-title"></h2><div id="event-content" class="dialog-content"></div><div class="dialog-actions"><button id="event-next" class="primary">Continue</button></div></div></dialog>
+<dialog id="random-dialog" aria-labelledby="random-title"><div class="dialog-shell"><p class="eyebrow">Build a new environment</p><h2 id="random-title">Random maze</h2><p class="muted">Choose the maze complexity. Evolved brains are preserved if you are editing a running experiment.</p><div class="difficulty"><button data-difficulty="easy"><b>Easy</b><span>21 × 21 · shorter routes</span></button><button data-difficulty="normal"><b>Standard</b><span>29 × 29 · loops and branches</span></button><button data-difficulty="hard"><b>Hard</b><span>39 × 39 · long labyrinth</span></button></div><button id="random-cancel">Cancel</button></div></dialog>
+<dialog id="history-dialog" aria-labelledby="history-title"><div class="dialog-shell history-shell"><div class="section-head"><div><p class="eyebrow">Experiment archive</p><h2 id="history-title">History &amp; laboratory</h2></div><button id="history-close" class="small">Close</button></div>
+ <div class="dialog-content history-content"><div class="archive-actions"><button id="save-now">Save checkpoint</button><button id="export">Export experiment</button><button id="import">Import experiment</button><button id="export-csv">Export CSV</button><input id="import-file" type="file" accept=".json,application/json" hidden></div>
+ <p id="history-save-status" class="muted"></p><label class="select-row">Maze <select id="history-maze"></select></label><label class="select-row">Metric <select id="history-metric"><option value="best">Best progress</option><option value="success">Success rate</option><option value="reliability">Recent reliability (10 runs)</option></select></label><canvas id="history-chart" aria-label="Evolution history graph"></canvas><div id="history-legend" class="legend"></div><div id="history-table"></div>
+ <h3>Algernon’s laboratory</h3><div id="lab-history"></div><h3>Legendary mice</h3><div id="legends"></div><h3>Milestones</h3><div id="milestones"></div><h3>Experiment settings</h3><label class="select-row">Natural breeding <select id="breeding"><option value="legacy">Weight crossover (baseline)</option><option value="mutation">Mutation only (experimental)</option><option value="neuron">Neuron crossover (experimental)</option></select></label><label class="select-row"><span>Reduced animation</span><input id="reduce-motion" type="checkbox"></label><p class="muted">Changes apply to future offspring. The 179 → 13 → 4 brain and mortality rules are shared by all mice.</p></div></div></dialog>
+<script defer src="maze.js?v=1401"></script><script defer src="brain.js?v=1401"></script><script defer src="evolution.js?v=1401"></script><script defer src="engine.js?v=1401"></script><script defer src="renderer.js?v=1401"></script><script defer src="storage.js?v=1401"></script><script defer src="ui.js?v=1401"></script>
+</body></html>

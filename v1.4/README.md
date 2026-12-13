@@ -1,0 +1,22 @@
+# EvoMaus v1.4 — development build
+
+A mobile-first evolutionary maze laboratory. No build dependencies; serve this directory over HTTP.
+
+- 256 × 256 editor, undo/redo, seeded random mazes and safe-route validation.
+- White, Grey and Black evolve independently. One green Algernon is engineered from archived champions, using 16 measured candidates and independent trials.
+- 179 inputs, 13 hidden neurons, 4 outputs (2,396 weights). Private cognitive maps; wall collisions cost energy and fitness but never directly kill.
+- One authoritative playback state machine; generation summaries are blocking, and Skip survives them but stops on improvement, first goal or manual pause.
+- Maze ID describes the deterministic wall-only route; environment revision records cheese/danger changes. Run counts actual attempts; generation counts breeding cycles.
+- IndexedDB checkpoints, experiment JSON import/export, CSV history, lineage charts and champion replay.
+
+## Source
+
+`maze.js` world, flood fill, visibility; `brain.js` senses and life physics; `evolution.js` natural selection and laboratory; `engine.js` state machine and snapshots; `renderer.js` canvas; `storage.js` persistence; `ui.js` DOM, input, scheduler. `styles.css` is the only loaded stylesheet.
+
+The old numbered files are not loaded by this build. v1.3 saved mazes can be imported from local storage, but its in-memory evolved population cannot be recovered after reload. v1.4 checkpoints have a separate schema. The experimental breeding choices are not assumed to be superior to the baseline.
+
+Run `node tests.cjs` for deterministic core regression tests. A real-device browser test is recommended before replacing the stable Pages build.
+
+## Validation and preview
+
+The development branch has 17 deterministic regression tests in `tests.cjs`, covering maze solvability, brain dimensions, exact elitism, 376-mouse populations, wall collision survival, first-goal blocking, Skip across summary/lab, edit identity, visibility, checkpoint recovery, selection, migration, seed determinism and trial isolation. `benchmark.cjs` compares legacy, mutation-only and neuron crossover with fixed seeds. The small exploratory comparison is inconclusive; legacy remains default. The engine is time-sliced on the main thread; a Web Worker is a future performance improvement, not required for this preview. Real Safari/mobile visual and performance testing is still required before stable release.
