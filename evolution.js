@@ -24,7 +24,7 @@
   for(let i=0;i<steps&&!l.done;i++){
    let c=l.candidates[l.ci],t=l.trials[l.ti];
    if(!l.mouse)l.mouse=E.mouse(t.w,c.g,0,"algernon");
-   let m=l.mouse;E.tick(t.w,m,{limit:Math.min(t.w.maxSteps,Math.max(100,Math.min(360,t.w.shortest*2+30)))});
+   let m=l.mouse;E.tickMouse(t.w,m,{limit:Math.min(t.w.maxSteps,Math.max(100,Math.min(360,t.w.shortest*2+30)))});
    if(m.alive)continue;
    let p=E.progress(t.w,m);c.results.push({name:t.name,progress:p,solved:m.solved,steps:m.step,reason:m.reason,score:(p+(m.solved?1+t.w.shortest/Math.max(m.step,t.w.shortest):0)-Math.min(.3,m.wallHits*.005)-(m.reason==="danger"?.1:0))*t.weight,weight:t.weight});
    l.completed++;l.mouse=null;l.ti++;
