@@ -16,3 +16,7 @@ A mobile-first evolutionary maze laboratory. No build dependencies; serve this d
 The old numbered files are not loaded by this build. v1.3 saved mazes can be imported from local storage, but its in-memory evolved population cannot be recovered after reload. v1.4 checkpoints have a separate schema. The experimental breeding choices are not assumed to be superior to the baseline.
 
 Run `node tests.cjs` for deterministic core regression tests. A real-device browser test is recommended before replacing the stable Pages build.
+
+## Validation and preview
+
+The development branch has 17 deterministic regression tests in `tests.cjs`, covering maze solvability, brain dimensions, exact elitism, 376-mouse populations, wall collision survival, first-goal blocking, Skip across summary/lab, edit identity, visibility, checkpoint recovery, selection, migration, seed determinism and trial isolation. `benchmark.cjs` compares legacy, mutation-only and neuron crossover with fixed seeds. The small exploratory comparison is inconclusive; legacy remains default. The engine is time-sliced on the main thread; a Web Worker is a future performance improvement, not required for this preview. Real Safari/mobile visual and performance testing is still required before stable release.
