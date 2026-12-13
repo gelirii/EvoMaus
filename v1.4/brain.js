@@ -1,5 +1,5 @@
 "use strict";(function brainModule(E){
- const {W,C,D,G,neighbor,visible,rayData,code,xOf,yOf}=E,INPUTS=179,HIDDEN=13,OUTPUTS=4,STRIDE=180,BASE=2340,WEIGHTS=2396;
+ const {W,C,D,G,neighbor,visible,sectorData,code,xOf,yOf}=E,INPUTS=179,HIDDEN=13,OUTPUTS=4,STRIDE=180,BASE=2340,WEIGHTS=2396;
  const clamp=(x,a=-4,b=4)=>Math.max(a,Math.min(b,x));
  function randomGenome(r){return Float32Array.from({length:WEIGHTS},()=> (r()*2-1)*.68)}
  function genome(a){if(!a||![1844,WEIGHTS].includes(a.length)||!Array.from(a).every(Number.isFinite))throw Error("Invalid genome");if(a.length===WEIGHTS)return Float32Array.from(a);let g=new Float32Array(WEIGHTS);g.set(a.slice(0,1800));for(let h=10;h<13;h++)for(let i=0;i<180;i++)g[h*180+i]=Math.sin((h+1)*(i+1)*1.618)*.04;for(let o=0;o<4;o++){for(let h=0;h<10;h++)g[BASE+o*14+h]=a[1800+o*11+h];g[BASE+o*14+13]=a[1800+o*11+10]}return g}
@@ -16,14 +16,13 @@
  let paths={},result={};for(let t of Object.keys(targets)){let k=targets[t];if(k===null){paths[t]=result[t]=null;continue}let p=[];while(k!==-1){p.push(k);k=parent.get(k)}p.reverse();paths[t]=p;result[t]=p.length>1?{target:p.at(-1),distance:p.length-1,dir:[0,1,2,3].find(d=>neighbor(m.pos,d)===p[1])}:null}m.nav={paths,revision:m.revision,step:m.step,cheeseCount:m.cheeses.size};return result}
  function progress(w,m){return m.solved?1:clamp(1-m.bestDistance/w.shortest,0,1)}
  function staleLimit(w){return Math.max(180,Math.min(480,Math.round(150+w.shortest*1.35)))}
- function sense(w,m){reveal(w,m);let a=m.inputs,i=0;for(let ray of rayData(w,m.pos)){let wall=0,danger=0,cheese=0,goal=0;for(let [k,c,v] of ray){if(c===W)wall=wall||v;if(c===D)danger=danger||v;if(c===C&&!m.cheeses.has(k))cheese=cheese||v;if(c===G)goal=goal||v}a[i++]=wall;a[i++]=danger;a[i++]=cheese;a[i++]=goal}
+ function sense(w,m){reveal(w,m);let a=m.inputs,i=0;m.visibleGoal=false;for(let sector of sectorData(w,m.pos)){let wall=0,danger=0,cheese=0,goal=0;for(let [k,c,v] of sector){if(c===W)wall=Math.max(wall,v);if(c===D)danger=Math.max(danger,v);if(c===C&&!m.cheeses.has(k))cheese=Math.max(cheese,v);if(c===G){goal=Math.max(goal,v);m.visibleGoal=true}}a[i++]=wall;a[i++]=danger;a[i++]=cheese;a[i++]=goal}
  let dx=xOf(w.maze.goal)-xOf(m.pos),dy=yOf(w.maze.goal)-yOf(m.pos),b=Math.max(1,Math.abs(dx),Math.abs(dy));a[i++]=dx/b;a[i++]=dy/b;a[i++]=clamp(1-m.currentDistance/w.shortest,0,1);
  for(let d=0;d<4;d++)a[i++]=m.lastDir===d?1:0;a[i++]=m.lastWall;for(let d=0;d<4;d++){let t=m.visited.get(neighbor(m.pos,d));a[i++]=t===undefined?0:Math.max(0,1-(m.step-t)/16)}a[i++]=clamp(m.stale/staleLimit(w),0,1);
  let unknown=0,knownSafe=0;for(let d=0;d<4;d++){let k=neighbor(m.pos,d),c=k<0?W:m.known.get(k);a[i++]=c===undefined?1:0;a[i++]=c===W?1:0;a[i++]=c===D?1:0;a[i++]=c===G||c===C&&!m.cheeses.has(k)?1:0;if(c===undefined)unknown++;if(safe(c))knownSafe++}
  let rs=routes(w,m);m.targets=rs;for(let t of ["frontier","cheese","goal"]){let r=rs[t];for(let d=0;d<4;d++)a[i++]=r?.dir===d?1:0;a[i++]=r?1/(1+r.distance/8):0;a[i++]=r?1:0}a[i++]=unknown?1:0;a[i++]=unknown?0:1;a[i++]=!unknown&&knownSafe<=1?1:0;a[i++]=1-m.energy/m.maxEnergy;if(i!==INPUTS)throw Error("Sensor layout mismatch");return a}
  function breakLoop(w,m,d,o){let target=neighbor(m.pos,d),c=target<0?W:code(w.maze,target);if(c===G||c===C&&!m.cheeses.has(target))return d;let recent=m.recent.slice(-9).concat(target),dirs=m.dirHistory.slice(-6).concat(d),axis=d%2;let tight=recent.length>=7&&new Set(recent).size<=3&&recent.filter(k=>k===target).length>=3;let shuffle=dirs.length>=6&&dirs.every(x=>x%2===axis)&&new Set(dirs).size>1&&new Set(m.recent.slice(-7).concat(target)).size<=3;let reverse=m.reverseStreak>0&&target===m.previous;if(!tight&&!shuffle&&!reverse)return d;function choose(perpendicular){let best=-1,score=-Infinity;for(let i=0;i<4;i++){if(i===d||perpendicular&&i%2===axis)continue;let k=neighbor(m.pos,i);if(k<0||[W,D].includes(code(w.maze,k)))continue;let t=m.visited.get(k),rec=t===undefined?0:Math.max(0,1-(m.step-t)/16),v=o[i]+(1-rec)*.7;if(v>score){score=v;best=i}}return best}let alternative=shuffle?choose(true):-1;if(alternative<0)alternative=choose(false);return alternative<0?d:alternative}
- // Innate, non-binding preferences use only local perception and personal memory.
- // They are shared by all lineages and by the isolated laboratory trials.
+ // All instincts use local perception and private memory, never the world's distance map.
  function instincts(m,o){
   const hunger=clamp(1-m.energy/m.maxEnergy,0,1),targets=m.targets||{};
   for(let d=0;d<4;d++){
@@ -31,14 +30,16 @@
    if(c===W){o[d]-=1.20;continue}
    if(c===D){o[d]-=.40;continue}
    const t=m.visited.get(k),novelty=t===undefined?1:clamp((m.step-t)/16,0,1);
-   o[d]+=.35*novelty;
-   if(targets.frontier?.dir===d)o[d]+=.20;
-   if(targets.goal?.dir===d)o[d]+=.30;
-   if(targets.cheese?.dir===d)o[d]+=.25*hunger;
+   o[d]+=.35*(1-.6*hunger)*novelty;
+   if(targets.frontier?.dir===d)o[d]+=.20*(1-.6*hunger);
+   if(targets.goal?.dir===d)o[d]+=m.visibleGoal?(targets.goal.distance<=4?2:1.2):.60;
+   if(targets.cheese?.dir===d)o[d]+=.15+1.35*hunger;
   }
   return o;
  }
- function decide(w,m){let a=sense(w,m),g=m.g,h=m.hidden,o=m.outputs,j=0;for(let k=0;k<HIDDEN;k++){let s=0;for(let i=0;i<INPUTS;i++)s+=a[i]*g[j++];h[k]=Math.tanh(s+g[j++])}for(let k=0;k<4;k++){let s=0;for(let i=0;i<HIDDEN;i++)s+=h[i]*g[j++];o[k]=s+g[j++]}instincts(m,o);let d=0;for(let k=1;k<4;k++)if(o[k]>o[d])d=k;return breakLoop(w,m,d,o)}
+ // A directly adjacent, perceived goal is an unconditional reward reflex.
+ function adjacentGoal(m){for(let d=0;d<4;d++){let k=neighbor(m.pos,d);if(k>=0&&m.known.get(k)===G)return d}return -1}
+ function decide(w,m){let a=sense(w,m),g=m.g,h=m.hidden,o=m.outputs,j=0;for(let k=0;k<HIDDEN;k++){let s=0;for(let i=0;i<INPUTS;i++)s+=a[i]*g[j++];h[k]=Math.tanh(s+g[j++])}for(let k=0;k<4;k++){let s=0;for(let i=0;i<HIDDEN;i++)s+=h[i]*g[j++];o[k]=s+g[j++]}instincts(m,o);let goal=adjacentGoal(m);if(goal>=0)return goal;let d=0;for(let k=1;k<4;k++)if(o[k]>o[d])d=k;let route=m.targets?.goal;if(m.visibleGoal&&route?.dir===d&&safe(m.known.get(neighbor(m.pos,d))))return d;return breakLoop(w,m,d,o)}
  function fitness(w,m){let p=progress(w,m),score=p*160000+p*p*p*80000+m.cheeses.size*3000+(m.visited.size-1)*22+Math.min(4000,m.known.size)*2-m.wallHits*1200-m.stale*20-m.step*.1;if(m.reason==="danger")score-=85000;if(m.reason==="hunger")score-=42000;if(m.reason==="stagnation")score-=30000;if(m.reason==="timeout")score-=4000;if(m.solved)score+=1000000+220000*w.shortest/Math.max(w.shortest,m.step);return score}
  function tick(w,m,{protectedDanger=false,limit=w.maxSteps,forcedDir=null}={}){if(!m.alive)return;let prev=m.pos,oldBest=m.bestDistance,oldDistance=m.currentDistance,oldKnown=m.revision,oldCheese=m.cheeses.size;let d=forcedDir??decide(w,m);m.lastDir=d;m.lastOutput=d;m.step++;let k=neighbor(m.pos,d),c=k<0?W:code(w.maze,k);m.lastWall=0;let fresh=false;function end(reason){m.alive=false;m.reason=reason}
  if(c===W||protectedDanger&&c===D){m.wallHits++;m.lastWall=1;m.energy-=2.5;m.stale+=12}else{m.energy-=1;m.reverseStreak=k===m.previous?m.reverseStreak+1:0;m.previous=prev;m.pos=k;m.dirHistory.push(d);if(m.dirHistory.length>12)m.dirHistory.shift();fresh=!m.visited.has(k);m.visited.set(k,m.step);m.trail.push(k);m.recent.push(k);if(m.recent.length>12)m.recent.shift();if(c===D){end("danger");return}if(c===C&&!m.cheeses.has(k)){m.cheeses.add(k);m.energy=Math.min(m.maxEnergy,m.energy+m.maxEnergy*.75)}if(c===G){m.solved=true;m.bestDistance=0;end("goal");return}let dist=w.dist[k];if(dist>=0){m.currentDistance=dist;m.bestDistance=Math.min(m.bestDistance,dist)}reveal(w,m);if(fresh||m.revision>oldKnown||m.cheeses.size>oldCheese||m.bestDistance<oldBest)m.stale=0;else if(new Set(m.recent).size<=3&&m.recent.length>=8)m.stale+=8;else if(m.currentDistance<oldDistance)m.stale=Math.max(0,m.stale-10);else if(Object.values(m.targets||{}).some(r=>r?.dir===d))m.stale=Math.max(0,m.stale-6);else m.stale++}
