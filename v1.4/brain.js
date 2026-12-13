@@ -22,10 +22,26 @@
  let unknown=0,knownSafe=0;for(let d=0;d<4;d++){let k=neighbor(m.pos,d),c=k<0?W:m.known.get(k);a[i++]=c===undefined?1:0;a[i++]=c===W?1:0;a[i++]=c===D?1:0;a[i++]=c===G||c===C&&!m.cheeses.has(k)?1:0;if(c===undefined)unknown++;if(safe(c))knownSafe++}
  let rs=routes(w,m);m.targets=rs;for(let t of ["frontier","cheese","goal"]){let r=rs[t];for(let d=0;d<4;d++)a[i++]=r?.dir===d?1:0;a[i++]=r?1/(1+r.distance/8):0;a[i++]=r?1:0}a[i++]=unknown?1:0;a[i++]=unknown?0:1;a[i++]=!unknown&&knownSafe<=1?1:0;a[i++]=1-m.energy/m.maxEnergy;if(i!==INPUTS)throw Error("Sensor layout mismatch");return a}
  function breakLoop(w,m,d,o){let target=neighbor(m.pos,d),c=target<0?W:code(w.maze,target);if(c===G||c===C&&!m.cheeses.has(target))return d;let recent=m.recent.slice(-9).concat(target),dirs=m.dirHistory.slice(-6).concat(d),axis=d%2;let tight=recent.length>=7&&new Set(recent).size<=3&&recent.filter(k=>k===target).length>=3;let shuffle=dirs.length>=6&&dirs.every(x=>x%2===axis)&&new Set(dirs).size>1&&new Set(m.recent.slice(-7).concat(target)).size<=3;let reverse=m.reverseStreak>0&&target===m.previous;if(!tight&&!shuffle&&!reverse)return d;function choose(perpendicular){let best=-1,score=-Infinity;for(let i=0;i<4;i++){if(i===d||perpendicular&&i%2===axis)continue;let k=neighbor(m.pos,i);if(k<0||[W,D].includes(code(w.maze,k)))continue;let t=m.visited.get(k),rec=t===undefined?0:Math.max(0,1-(m.step-t)/16),v=o[i]+(1-rec)*.7;if(v>score){score=v;best=i}}return best}let alternative=shuffle?choose(true):-1;if(alternative<0)alternative=choose(false);return alternative<0?d:alternative}
- function decide(w,m){let a=sense(w,m),g=m.g,h=m.hidden,o=m.outputs,j=0;for(let k=0;k<HIDDEN;k++){let s=0;for(let i=0;i<INPUTS;i++)s+=a[i]*g[j++];h[k]=Math.tanh(s+g[j++])}for(let k=0;k<4;k++){let s=0;for(let i=0;i<HIDDEN;i++)s+=h[i]*g[j++];o[k]=s+g[j++]}let d=0;for(let k=1;k<4;k++)if(o[k]>o[d])d=k;return breakLoop(w,m,d,o)}
+ // Innate, non-binding preferences use only local perception and personal memory.
+ // They are shared by all lineages and by the isolated laboratory trials.
+ function instincts(m,o){
+  const hunger=clamp(1-m.energy/m.maxEnergy,0,1),targets=m.targets||{};
+  for(let d=0;d<4;d++){
+   const k=neighbor(m.pos,d),c=k<0?W:m.known.get(k);
+   if(c===W){o[d]-=1.20;continue}
+   if(c===D){o[d]-=.40;continue}
+   const t=m.visited.get(k),novelty=t===undefined?1:clamp((m.step-t)/16,0,1);
+   o[d]+=.35*novelty;
+   if(targets.frontier?.dir===d)o[d]+=.20;
+   if(targets.goal?.dir===d)o[d]+=.30;
+   if(targets.cheese?.dir===d)o[d]+=.25*hunger;
+  }
+  return o;
+ }
+ function decide(w,m){let a=sense(w,m),g=m.g,h=m.hidden,o=m.outputs,j=0;for(let k=0;k<HIDDEN;k++){let s=0;for(let i=0;i<INPUTS;i++)s+=a[i]*g[j++];h[k]=Math.tanh(s+g[j++])}for(let k=0;k<4;k++){let s=0;for(let i=0;i<HIDDEN;i++)s+=h[i]*g[j++];o[k]=s+g[j++]}instincts(m,o);let d=0;for(let k=1;k<4;k++)if(o[k]>o[d])d=k;return breakLoop(w,m,d,o)}
  function fitness(w,m){let p=progress(w,m),score=p*160000+p*p*p*80000+m.cheeses.size*3000+(m.visited.size-1)*22+Math.min(4000,m.known.size)*2-m.wallHits*1200-m.stale*20-m.step*.1;if(m.reason==="danger")score-=85000;if(m.reason==="hunger")score-=42000;if(m.reason==="stagnation")score-=30000;if(m.reason==="timeout")score-=4000;if(m.solved)score+=1000000+220000*w.shortest/Math.max(w.shortest,m.step);return score}
  function tick(w,m,{protectedDanger=false,limit=w.maxSteps,forcedDir=null}={}){if(!m.alive)return;let prev=m.pos,oldBest=m.bestDistance,oldDistance=m.currentDistance,oldKnown=m.revision,oldCheese=m.cheeses.size;let d=forcedDir??decide(w,m);m.lastDir=d;m.lastOutput=d;m.step++;let k=neighbor(m.pos,d),c=k<0?W:code(w.maze,k);m.lastWall=0;let fresh=false;function end(reason){m.alive=false;m.reason=reason}
  if(c===W||protectedDanger&&c===D){m.wallHits++;m.lastWall=1;m.energy-=2.5;m.stale+=12}else{m.energy-=1;m.reverseStreak=k===m.previous?m.reverseStreak+1:0;m.previous=prev;m.pos=k;m.dirHistory.push(d);if(m.dirHistory.length>12)m.dirHistory.shift();fresh=!m.visited.has(k);m.visited.set(k,m.step);m.trail.push(k);m.recent.push(k);if(m.recent.length>12)m.recent.shift();if(c===D){end("danger");return}if(c===C&&!m.cheeses.has(k)){m.cheeses.add(k);m.energy=Math.min(m.maxEnergy,m.energy+m.maxEnergy*.75)}if(c===G){m.solved=true;m.bestDistance=0;end("goal");return}let dist=w.dist[k];if(dist>=0){m.currentDistance=dist;m.bestDistance=Math.min(m.bestDistance,dist)}reveal(w,m);if(fresh||m.revision>oldKnown||m.cheeses.size>oldCheese||m.bestDistance<oldBest)m.stale=0;else if(new Set(m.recent).size<=3&&m.recent.length>=8)m.stale+=8;else if(m.currentDistance<oldDistance)m.stale=Math.max(0,m.stale-10);else if(Object.values(m.targets||{}).some(r=>r?.dir===d))m.stale=Math.max(0,m.stale-6);else m.stale++}
  m.energy=Math.max(0,m.energy);if(m.energy<=0)end("hunger");else if(m.stale>=staleLimit(w))end("stagnation");else if(m.step>=limit)end("timeout")}
- Object.assign(E,{INPUTS,HIDDEN,OUTPUTS,WEIGHTS,randomGenome,genome,mutate,graft,breed,mouse,reveal,routes,progress,sense,decide,fitness,tickMouse:tick});
+ Object.assign(E,{INPUTS,HIDDEN,OUTPUTS,WEIGHTS,randomGenome,genome,mutate,graft,breed,mouse,reveal,routes,progress,sense,instincts,decide,fitness,tickMouse:tick});
 })(globalThis.EvoMaus);
