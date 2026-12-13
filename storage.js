@@ -2,7 +2,7 @@
  const NAME="evomaus-v14",STORE="checkpoints";let dbPromise,queue=Promise.resolve();
  function db(){if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{let q=indexedDB.open(NAME,1);q.onupgradeneeded=()=>q.result.createObjectStore(STORE);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});return dbPromise}
  async function transact(mode,fn){let d=await db();return new Promise((resolve,reject)=>{let t=d.transaction(STORE,mode),q=fn(t.objectStore(STORE));t.oncomplete=()=>resolve(q.result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||Error("Storage transaction cancelled"))})}
- function save(s){let data=E.snapshot(s);queue=queue.catch(()=>{}).then(()=>transact("readwrite",o=>o.put(data,"current")));return queue}
+ function save(s){let data=structuredClone(E.snapshot(s));queue=queue.catch(()=>{}).then(()=>transact("readwrite",o=>o.put(data,"current")));return queue}
  async function load(){let data=await transact("readonly",o=>o.get("current"));return data?E.restore(data):null}
  function clear(){queue=queue.catch(()=>{}).then(()=>transact("readwrite",o=>o.delete("current")));return queue}
  function legacy(s){try{let d=JSON.parse(localStorage.getItem("evomaus-v1-maze")||"null");if(!d)return s;const types={wall:E.W,cheese:E.C,danger:E.D};s.maze=E.decode({start:E.key(d.start.x,d.start.y),goal:d.goal?E.key(d.goal.x,d.goal.y):null,cells:d.cells.filter(a=>types[a[1]]).map(([k,t])=>{let [x,y]=k.split(",").map(Number);return [E.key(x,y),types[t]]})});s.count=Math.max(5,Math.min(125,Math.round((d.populationSize||75)/3)))}catch{}return s}
