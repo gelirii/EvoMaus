@@ -1,9 +1,12 @@
 "use strict";(function evolutionModule(E){
- const NATURAL=["white","grey","black"],ALL=[...NATURAL,"algernon"];
+ const NATURAL=["white","grey","black"],ALL=[...NATURAL,"algernon"],METHODS=["legacy","mutation","neuron"],METHOD_LABELS={legacy:"Weight crossover",mutation:"Mutation only",neuron:"Whole-neuron crossover",lab:"Laboratory selection"};
+ function assignMethods(seed){let methods=E.shuffle(METHODS.slice(),E.rng((seed^0xA853D219)>>>0));return Object.fromEntries(NATURAL.map((l,i)=>[l,methods[i]]))}
+ function methodFor(s,lineage){return lineage==="algernon"?"lab":s.methods[lineage]}
+ function methodLabel(method){return METHOD_LABELS[method]||"Unknown"}
  const rank=(w,a,b)=>Number(b.solved)-Number(a.solved)||E.fitness(w,b)-E.fitness(w,a)||a.id-b.id;
  function competence(w,group){let a=group.map(m=>({m,goal:Number(m.solved),progress:E.progress(w,m),cheese:m.cheeses.size,steps:Math.max(1,m.step),dominates:0,dominated:0,fast:Infinity}));for(let x of a)for(let y of a){if(x===y||x.goal<y.goal||x.progress+.005<y.progress||x.cheese<y.cheese||x.steps>y.steps)continue;if(x.goal>y.goal||x.progress>y.progress+.005||x.cheese>y.cheese||x.steps<y.steps*.98){x.dominates++;y.dominated++;y.fast=Math.min(y.fast,x.steps)}}for(let x of a){let suppression=x.dominated?Math.max(.02,Math.pow(Math.max(1,x.steps/x.fast),-.75)/(1+Math.max(0,x.dominated-1)*.18)):1;x.m.breedingWeight=Math.min(2.25,Math.max(.02,suppression*(1+Math.min(1.25,Math.log2(1+x.dominates)*.22))))}}
  const select=(pool,r)=>{let weights=pool.map((m,i)=>(pool.length-i)*(m.breedingWeight||1)),x=r()*weights.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){x-=weights[i];if(x<0)return pool[i]}return pool[0]};
- function natural(w,mice,count,r,stagnation,method="legacy"){let result=[];for(let lineage of NATURAL){let a=mice.filter(m=>m.lineage===lineage).sort((a,b)=>rank(w,a,b)),pool=a.slice(0,Math.max(1,Math.ceil(count*.22))),elite=Math.min(2,Math.max(1,Math.round(count*.04))),imm=count>=8?Math.max(1,Math.round(count*.05)):0,rate=Math.min(.12,.028+Math.max(0,(stagnation[lineage]||0)-3)*.006);if(!pool.length)throw Error("Missing lineage "+lineage);competence(w,a);for(let i=0;i<count;i++){let g,p=[];if(i<elite){g=a[i].g.slice();p=[a[i].id]}else if(i<elite+imm)g=E.randomGenome(r);else{let x=select(pool,r),y=method==="mutation"?x:select(pool,r);g=E.breed(x.g,y.g,r,rate,method);p=[x.id,y.id]}result.push({lineage,g,parentIds:p})}}return result}
+ function natural(w,mice,count,r,stagnation,method="legacy"){let result=[];for(let lineage of NATURAL){let breeding=typeof method==="string"?method:method[lineage];if(!METHODS.includes(breeding))throw Error("Invalid breeding method for "+lineage);let a=mice.filter(m=>m.lineage===lineage).sort((a,b)=>rank(w,a,b)),pool=a.slice(0,Math.max(1,Math.ceil(count*.22))),elite=Math.min(2,Math.max(1,Math.round(count*.04))),imm=count>=8?Math.max(1,Math.round(count*.05)):0,rate=Math.min(.12,.028+Math.max(0,(stagnation[lineage]||0)-3)*.006);if(!pool.length)throw Error("Missing lineage "+lineage);competence(w,a);for(let i=0;i<count;i++){let g,p=[];if(i<elite){g=a[i].g.slice();p=[a[i].id]}else if(i<elite+imm)g=E.randomGenome(r);else{let x=select(pool,r),y=breeding==="mutation"?x:select(pool,r);g=E.breed(x.g,y.g,r,rate,breeding);p=breeding==="mutation"?[x.id]:[x.id,y.id]}result.push({lineage,g,parentIds:p})}}return result}
  function emptyBank(){return {first:{},fastest:{},best:{},lineage:{},bestLineage:{},algernon:{},recent:[],successful:[]}}
  function entry(w,m,ctx){return {key:[ctx.maze,ctx.revision,ctx.run,m.id].join(":"),maze:ctx.maze,revision:ctx.revision,run:ctx.run,generation:ctx.generation,id:m.id,lineage:m.lineage,solved:m.solved,step:m.step,progress:E.progress(w,m),fitness:E.fitness(w,m),genome:Array.from(m.g),trail:m.trail.slice(),meta:m.lineage==="algernon"?m.meta:null}}
  function compare(a,b){return Number(b.solved)-Number(a.solved)||(a.solved&&b.solved?a.step-b.step:b.progress-a.progress)||b.fitness-a.fitness||a.id-b.id}
@@ -39,5 +42,5 @@
   }
   return l.done;
  }
- Object.assign(E,{NATURAL,ALL,rank,natural,emptyBank,entry,compare,archive,archiveGeneration,sources,lab,labStep});
+ Object.assign(E,{NATURAL,ALL,METHODS,assignMethods,methodFor,methodLabel,rank,natural,emptyBank,entry,compare,archive,archiveGeneration,sources,lab,labStep});
 })(globalThis.EvoMaus);
