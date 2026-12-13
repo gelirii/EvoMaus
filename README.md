@@ -1,18 +1,18 @@
-# EvoMaus
+# EvoMaus v1.4 — development build
 
-Mobile-first browser evolution game for GitHub Pages.
+A mobile-first evolutionary maze laboratory. No build dependencies; serve this directory over HTTP.
 
-The playable v1 site lives on the `gh-pages` branch so GitHub Pages can serve it directly from the repository root.
+- 256 × 256 editor, undo/redo, seeded random mazes and safe-route validation.
+- White, Grey and Black evolve independently. One green Algernon is engineered from archived champions, using 16 measured candidates and independent trials.
+- 179 inputs, 13 hidden neurons, 4 outputs (2,396 weights). Private cognitive maps; wall collisions cost energy and fitness but never directly kill.
+- One authoritative playback state machine; generation summaries are blocking, and Skip survives them but stops on improvement, first goal or manual pause.
+- Maze ID describes the deterministic wall-only route; environment revision records cheese/danger changes. Run counts actual attempts; generation counts breeding cycles.
+- IndexedDB checkpoints, experiment JSON import/export, CSV history, lineage charts and champion replay.
 
-## v1
+## Source
 
-- 256 × 256 canvas maze editor
-- wall, cheese, danger, goal and eraser tools
-- draggable mouse start point
-- pinch zoom and two-finger pan
-- configurable mouse population
-- genetic evolution using selection, crossover, mutation, elitism and random immigrants
-- safe-route flood-fill fitness scoring
-- camera follows the previous generation champion lineage
-- pause, speed, edit and reset controls
-- maze saved locally in the browser
+`maze.js` world, flood fill, visibility; `brain.js` senses and life physics; `evolution.js` natural selection and laboratory; `engine.js` state machine and snapshots; `renderer.js` canvas; `storage.js` persistence; `ui.js` DOM, input, scheduler. `styles.css` is the only loaded stylesheet.
+
+The old numbered files are not loaded by this build. v1.3 saved mazes can be imported from local storage, but its in-memory evolved population cannot be recovered after reload. v1.4 checkpoints have a separate schema. The experimental breeding choices are not assumed to be superior to the baseline.
+
+Run `node tests.cjs` for deterministic core regression tests. A real-device browser test is recommended before replacing the stable Pages build.
